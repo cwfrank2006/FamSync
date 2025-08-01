@@ -1,0 +1,137 @@
+import os
+import zipfile
+
+# Create the directory structure for the project
+project_name = "family-hub-app"
+base_dirs = [
+    f"{project_name}/components",
+    f"{project_name}/screens",
+    f"{project_name}/assets",
+    f"{project_name}/utils",
+]
+
+# Sample files with minimal content
+files = {
+    f"{project_name}/App.js": """
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+import SignUpScreen from './screens/SignUpScreen';
+import CalendarScreen from './screens/CalendarScreen';
+
+const Stack = createStackNavigator();
+
+export default function App() {
+  return (
+    <NavigationContainer>
+      <Stack.Navigator>
+        <Stack.Screen name="Sign Up" component={SignUpScreen} />
+        <Stack.Screen name="Calendar" component={CalendarScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+""",
+    f"{project_name}/screens/SignUpScreen.js": """
+import React, { useState } from 'react';
+import { View, TextInput, Button, Text } from 'react-native';
+import { auth, db } from '../utils/firebaseConfig';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+
+export default function SignUpScreen() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState('parent');
+
+  const handleSignUp = async () => {
+    const userCred = await createUserWithEmailAndPassword(auth, email, password);
+    await setDoc(doc(db, 'users', userCred.user.uid), {
+      email,
+      role,
+    });
+  };
+
+  return (
+    <View>
+      <TextInput placeholder="Email" value={email} onChangeText={setEmail} />
+      <TextInput placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
+      <Text>Select Role:</Text>
+      <Button title="Parent" onPress={() => setRole('parent')} />
+      <Button title="Kid" onPress={() => setRole('kid')} />
+      <Button title="Senior" onPress={() => setRole('senior')} />
+      <Button title="Sign Up" onPress={handleSignUp} />
+    </View>
+  );
+}
+""",
+    f"{project_name}/screens/CalendarScreen.js": """
+import React, { useEffect, useState } from 'react';
+import { View, Text, FlatList } from 'react-native';
+import { db } from '../utils/firebaseConfig';
+import { collection, getDocs } from 'firebase/firestore';
+
+export default function CalendarScreen() {
+  const [events, setEvents] = useState([]);
+
+  useEffect(() => {
+    const fetchEvents = async () => {
+      const snapshot = await getDocs(collection(db, 'events'));
+      setEvents(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    };
+    fetchEvents();
+  }, []);
+
+  return (
+    <FlatList
+      data={events}
+      keyExtractor={item => item.id}
+      renderItem={({ item }) => (
+        <View style={{ padding: 10 }}>
+          <Text>{item.title}</Text>
+          <Text>{item.date}</Text>
+        </View>
+      )}
+    />
+  );
+}
+""",
+    f"{project_name}/utils/firebaseConfig.js": """
+import { initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+
+const firebaseConfig = {
+  apiKey: 'your_api_key',
+  authDomain: 'your_app.firebaseapp.com',
+  projectId: 'your_project_id',
+  storageBucket: 'your_app.appspot.com',
+  messagingSenderId: 'your_id',
+  appId: 'your_app_id',
+};
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+"""
+}
+
+# Create the folders
+for dir_path in base_dirs:
+    os.makedirs(dir_path, exist_ok=True)
+
+# Write the files
+for file_path, content in files.items():
+    with open(file_path, "w") as f:
+        f.write(content.strip())
+
+# Zip the folder
+zip_filename = f"{project_name}.zip"
+with zipfile.ZipFile(zip_filename, 'w') as zipf:
+    for root, _, files in os.walk(project_name):
+        for file in files:
+            full_path = os.path.join(root, file)
+            arcname = os.path.relpath(full_path, project_name)
+            zipf.write(full_path, arcname)
+
+print(f"✅ Project zipped as {zip_filename}")
